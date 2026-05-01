@@ -1,0 +1,5 @@
+BARCODE_SCAN = "warehouse/barcode/scan"
+STOCK_ALERT = "warehouse/stock/alert"
+ORDER_STATUS = "warehouse/order/status"
+ORDER_CONFIRMED = "warehouse/order/confirmed"
+ORDER_DELIVERED = "warehouse/order/delivered"

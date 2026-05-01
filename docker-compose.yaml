@@ -1,0 +1,83 @@
+services:
+  web:
+    build:
+      context: .
+      dockerfile: docker/app/Dockerfile
+    volumes:
+      - ./project:/usr/src/project
+      - ./.env:/usr/src/project/.env:ro
+    ports:
+      - "8000:8000"
+    env_file:
+      - ./.env
+    depends_on:
+      web-db:
+        condition: service_healthy
+      mariadb:
+        condition: service_healthy
+      mosquitto:
+        condition: service_started
+    networks:
+      - app-network
+    restart: unless-stopped
+
+  web-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: smartwh
+      POSTGRES_PASSWORD: smartwh_pass
+      POSTGRES_DB: smartwarehouse
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/db/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U smartwh -d smartwarehouse"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - app-network
+
+  mariadb:
+    image: mariadb:10.11
+    environment:
+      MYSQL_ROOT_PASSWORD: root_secret
+      MYSQL_DATABASE: legacy_inventory
+      MYSQL_USER: legacy_user
+      MYSQL_PASSWORD: legacy_pass
+    ports:
+      - "3307:3306"
+    volumes:
+      - mariadb_data:/var/lib/mysql
+      - ./docker/mariadb/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD", "mariadb-admin", "ping", "-h", "localhost", "-u", "legacy_user", "-plegacy_pass"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - app-network
+
+  mosquitto:
+    image: eclipse-mosquitto:2.0
+    ports:
+      - "1883:1883"
+      - "9001:9001"
+    volumes:
+      - mosquitto_data:/mosquitto/data
+      - mosquitto_log:/mosquitto/log
+      - ./docker/mqtt/mosquitto.conf:/mosquitto/config/mosquitto.conf
+    networks:
+      - app-network
+
+volumes:
+  postgres_data:
+  mariadb_data:
+  mosquitto_data:
+  mosquitto_log:
+
+networks:
+  app-network:
+    driver: bridge
